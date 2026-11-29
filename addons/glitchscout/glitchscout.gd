@@ -252,7 +252,9 @@ func event(name: String, data := {}) -> void:
 ## or not the scene has a player, so an intro dialogue over the main menu is seen as one. Call it as the hold starts
 ## and ends, e.g. gs.set_state_flag("in_dialogue", false) when the dialogue closes.
 func set_state_flag(flag: String, on := true) -> void:
-	if on and not flag in _state_flags:
+	if flag.is_empty():
+		push_warning("Glitchscout: set_state_flag needs a flag name; ignored")
+	elif on and not flag in _state_flags:
 		_state_flags.append(flag)
 	elif not on:
 		_state_flags.erase(flag)

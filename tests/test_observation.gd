@@ -306,3 +306,10 @@ func test_a_stream_sends_the_games_flags_when_they_change() -> void:
 	assert_array(updates[0].payload.state_flags).contains_exactly(["loading"])
 	var sent := updates.slice(1).filter(func(u): return u.payload.has("state_flags")).map(func(u): return u.payload.state_flags)
 	assert_array(sent).is_equal([[]])
+
+
+## An empty flag would make every observation invalid, so it is ignored.
+func test_an_empty_state_flag_is_ignored() -> void:
+	start_sdk()
+	sdk.set_state_flag("")
+	assert_array(sdk.state_flags()).is_empty()
