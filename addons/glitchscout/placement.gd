@@ -83,12 +83,31 @@ func spot(name: String, player: Node) -> Variant:
 
 func _marker(name: String) -> Node:
 	for node in sdk.get_tree().get_nodes_in_group(MARKER_GROUP):
-		if not (node is Node3D or node is Node2D):
-			continue
-		var id := str(node.get_meta("glitchscout_id")) if node.has_meta("glitchscout_id") else str(node.name)
-		if id == name:
+		if (node is Node3D or node is Node2D) and marker_name(node) == name:
 			return node
 	return null
+
+
+## The name a marker goes by: its glitchscout_id metadata, else its node name.
+static func marker_name(node: Node) -> String:
+	return str(node.get_meta("glitchscout_id")) if node.has_meta("glitchscout_id") else str(node.name)
+
+
+## Every marker in the scene as {name, position} (z is 0 in 2D), in tree order. With names, only those. A name two
+## markers share is the first's, as teleport {to} takes it.
+func places(names: Array) -> Array:
+	var out := []
+	var seen := {}
+	for node in sdk.get_tree().get_nodes_in_group(MARKER_GROUP):
+		if not (node is Node3D or node is Node2D):
+			continue
+		var id := marker_name(node)
+		if seen.has(id) or (not names.is_empty() and not id in names):
+			continue
+		seen[id] = true
+		var at: Vector3 = node.global_position if node is Node3D else Vector3(node.global_position.x, node.global_position.y, 0)
+		out.append({"name": id, "position": at})
+	return out
 
 
 ## A place to stand at `at` as {at, grounded}, or {} for none: on the entity itself, or off the navigation mesh.

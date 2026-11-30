@@ -311,3 +311,51 @@ func _observed3d(info: Dictionary) -> GDScript:
 	s.source_code = "extends Node3D\nfunc glitchscout_observe() -> Dictionary:\n\treturn %s\n" % var_to_str(info)
 	s.reload()
 	return s
+
+
+func _places(params := {}) -> Array:
+	var r := await request("QUERY", {"kind": "named_places", "params": params})
+	assert_str(r.message_type).is_equal("QUERY_REPLY")
+	assert_str(r.payload.kind).is_equal("named_places")
+	return r.payload.result.places
+
+
+## GSC-316: QUERY named_places lists the markers teleport {to} takes, by the same names, with where they are, so the
+## orchestrator can walk the player to one by name.
+func test_named_places_lists_the_markers_by_name_and_position() -> void:
+	await _start("course")
+	_marker("card_corner", Vector3(-2, 0, 2))
+	var m := _marker("Spot", Vector3(-1, 1, 2))
+	m.set_meta("glitchscout_id", "elder")
+	var places := await _places()
+	var by_name := {}
+	for p in places:
+		by_name[p.name] = p.position
+	assert_dict(by_name).contains_keys(["card_corner", "elder"])
+	assert_bool(by_name.has("Spot")).override_failure_message("a marker is named by its glitchscout_id").is_false()
+	assert_float(by_name.card_corner.x).is_equal_approx(-2.0, 0.001)
+	assert_float(by_name.card_corner.z).is_equal_approx(2.0, 0.001)
+	assert_float(by_name.elder.y).is_equal_approx(1.0, 0.001)
+	var only := await _places({"names": ["elder", "vault_dor"]})
+	assert_int(only.size()).override_failure_message("names %s" % [only]).is_equal(1)
+	assert_str(only[0].name).is_equal("elder")
+
+
+func test_named_places_in_a_2d_game_are_on_its_plane() -> void:
+	start_sdk()
+	await handshake()
+	var spot := Marker2D.new()
+	spot.name = "ledge"
+	spot.add_to_group("glitchscout_marker")
+	add_child(spot)
+	spot.global_position = Vector2(-40, 12)
+	_extra.append(spot)
+	var places := await _places({"names": ["ledge"]})
+	assert_int(places.size()).is_equal(1)
+	assert_dict(places[0].position).is_equal({"x": -40.0, "y": 12.0, "z": 0.0})
+
+
+func test_the_manifest_says_it_answers_named_places() -> void:
+	start_sdk()
+	var hello := await wait_message("HELLO")
+	assert_bool(hello.payload.manifest.supports.get("named_places", false)).is_true()
