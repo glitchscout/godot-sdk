@@ -96,6 +96,42 @@ func test_gives_up_after_the_resume_window() -> void:
 	assert_bool(await pump_until(func(): return sdk.state == GlitchscoutSDK.State.CLOSED, 3000)).is_true()
 
 
+## The window bounds the whole resume, attempts included: a reconnect that never finishes connecting
+## (as a connect to a closed port can on Windows) must not keep the SDK reconnecting past it.
+func test_gives_up_when_a_reconnect_attempt_never_connects() -> void:
+	start_sdk()
+	sdk.resume_window_ms = 300
+	await handshake()
+	orch.stall()
+	orch.drop()
+	assert_bool(await pump_until(func(): return sdk.state == GlitchscoutSDK.State.CLOSED, 3000)).is_true()
+	assert_int(orch.connections).is_equal(1)
+
+
+func test_gives_up_when_a_resuming_hello_is_never_answered() -> void:
+	start_sdk()
+	sdk.resume_window_ms = 300
+	await handshake()
+	orch.drop()
+	assert_dict(await wait_message("HELLO", 2)).is_not_empty()
+	assert_bool(await pump_until(func(): return sdk.state == GlitchscoutSDK.State.CLOSED, 3000)).is_true()
+
+
+## A long frame (a scene loading) can outlast the window while an attempt is about to succeed: the attempt
+## still gets to finish.
+func test_a_long_frame_doesnt_end_an_attempt_about_to_resume() -> void:
+	start_sdk()
+	sdk.resume_window_ms = 300
+	await handshake("s-1")
+	orch.drop()
+	var hello2 := await wait_message("HELLO", 2)
+	assert_dict(hello2).is_not_empty()
+	OS.delay_msec(600) # the window ends during this frame
+	orch.send("HELLO_ACK", {"protocol": "glitchscout/1", "session": "s-1", "resumed": true}, hello2.id)
+	assert_bool(await pump_until(func(): return sdk.state != GlitchscoutSDK.State.HELLO_SENT)).is_true()
+	assert_int(sdk.state).is_equal(GlitchscoutSDK.State.READY)
+
+
 func test_goodbye_is_echoed_and_asks_to_quit() -> void:
 	start_sdk()
 	await handshake()

@@ -37,6 +37,11 @@ const MAX_TEXT_FRAME_BYTES := 262144
 const MAX_BINARY_FRAME_BYTES := 4194304
 ## Room for one assembled binary frame plus its 64-byte header (Godot's default is 64 KiB).
 const OUTBOUND_BUFFER_BYTES := MAX_BINARY_FRAME_BYTES + 64
+const _ATTEMPTING := [State.CONNECTING, State.HELLO_SENT, State.RECONNECTING]
+## The most one frame adds to an attempt's age, so a long frame doesn't use up its grace.
+const _MAX_POLL_GAP_MS := 100
+## How long an attempt still going when the resume window ends has left to finish.
+const _LAST_ATTEMPT_GRACE_MS := 500
 
 var state: State = State.DISABLED
 ## Game frames so far: physics frames, minus those spent paused by pause-mode step mode. A pause the game
@@ -51,7 +56,8 @@ var last_error := {}
 var quit_on_goodbye := true
 var heartbeat_interval_ms := 1000
 var reconnect_interval_ms := 500
-## How long to keep trying to reconnect after a drop before giving up.
+## How long to keep trying to reconnect after a drop before giving up, counting an attempt still connecting
+## or handshaking. The first connection gets the same window from launch.
 var resume_window_ms := 30000
 ## Capabilities advertised in the manifest. Each SDK feature switches its own on.
 var supports := {
@@ -80,6 +86,8 @@ var _started_ms := 0
 var _next_heartbeat_ms := 0
 var _next_connect_ms := 0
 var _dropped_ms := 0
+var _last_poll_ms := 0
+var _attempt_age_ms := 0 ## how long the open connection attempt has had, counting at most _MAX_POLL_GAP_MS a frame
 var _close_at_ms := -1
 var _crypto := Crypto.new()
 var _step: StepMode
@@ -201,6 +209,8 @@ func _exit_tree() -> void:
 ## Services the connection: reads requests, sends HELLO and heartbeats, reconnects after a drop.
 func poll() -> void:
 	var now := Time.get_ticks_msec()
+	var gap := now - _last_poll_ms
+	_last_poll_ms = now
 	if _peer == null:
 		if state in [State.CONNECTING, State.RECONNECTING] and now >= _next_connect_ms:
 			if now - _dropped_ms > resume_window_ms:
@@ -208,6 +218,8 @@ func poll() -> void:
 			else:
 				_open_socket()
 		return
+	if state in _ATTEMPTING:
+		_attempt_age_ms += mini(gap, _MAX_POLL_GAP_MS) # a long frame (a scene loading) doesn't age it
 	_peer.poll()
 	while _peer and _peer.get_available_packet_count() > 0:
 		if _step.engaging():
@@ -216,6 +228,13 @@ func poll() -> void:
 		if _peer.was_string_packet():
 			_on_text(packet.get_string_from_utf8())
 	if _peer == null:
+		return
+	# The window bounds the whole resume, attempts included: one that never finishes connecting, or never
+	# gets its HELLO_ACK, must not keep the SDK trying. An attempt still going when the window ends gets a
+	# little of the game's running time to finish. Giving up sends nothing, so freeing the socket loses nothing.
+	if state in _ATTEMPTING and now - _dropped_ms > resume_window_ms and _attempt_age_ms > _LAST_ATTEMPT_GRACE_MS:
+		_peer = null
+		_give_up()
 		return
 	match _peer.get_ready_state():
 		WebSocketPeer.STATE_OPEN:
@@ -524,6 +543,7 @@ func build_manifest() -> Dictionary:
 
 
 func _open_socket() -> void:
+	_attempt_age_ms = 0
 	_peer = WebSocketPeer.new()
 	_peer.outbound_buffer_size = outbound_buffer_bytes
 	var err := _peer.connect_to_url(_endpoint)
