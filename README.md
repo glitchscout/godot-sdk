@@ -65,7 +65,8 @@ The current camera is reported too: position, yaw and pitch, and `mode` from `gl
 ## Named places
 
 A scenario can start the player somewhere by name, `Given the player is at "vault_door"`, with no coordinates
-to read out of the editor. The name is an entity's id or a marker's.
+to read out of the editor, and send the player there the same way, `When the player goes to "vault_door"`. The
+name is an entity's id or a marker's.
 
 - **An entity.** The player is put in reach of it (its `interaction_range`, else 2 metres) and not on top of it,
   on the side the player is already on when that works. The spot is on the ground, on the navigation mesh or
@@ -77,7 +78,27 @@ to read out of the editor. The name is an entity's id or a marker's.
   there, the player is put exactly at it.
 
 A marker named after an entity says where to stand for that entity, for when the spot Glitchscout picks isn't the
-one you want. List your markers under `markers:` in `qa/game.yaml` and `gscout lint` checks the names scenarios use.
+one you want. The addon lists the scene's markers and where they are when Glitchscout asks (`QUERY` kind
+`named_places`), which is how a go-to step walks to one and how `gscout names` learns them. You can also list them
+under `vocabulary: markers:` in `qa/game.yaml`, and `gscout lint` checks the names scenarios use.
+
+## Exits
+
+An exit is where the player leaves one scene for another: a door to the next level, the edge of the map, a portal.
+Tag it so tests can say "leave for the stealth tutorial" without coordinates. Put the node in the
+`glitchscout_observable` group and give it the standard type `exit`, with the scene it leads to as `to` (sent as
+`properties.to`): the name `load_scene` takes for that scene.
+
+```gdscript
+func _ready() -> void:
+    add_to_group("glitchscout_observable")
+
+func glitchscout_observe() -> Dictionary:
+    return {"id": "village_exit_east", "type": "exit", "to": "tutorial_stealth"}
+```
+
+`When the player goes to "village_exit_east"` then counts as arrived once the game changes to `tutorial_stealth`,
+and a test can find the exit by where it leads, `"type=exit prop.to='tutorial_stealth'"`.
 
 ## Debug commands
 

@@ -63,6 +63,7 @@ var resume_window_ms := 30000
 var supports := {
 	"step_mode": true, "reset_tiers": [1], "navmesh": false, "nav_links": false, "ui_tree": true,
 	"screenshots": false, "live_view": false, "seed": false, "save_fixtures": false, "god_mode": false,
+	"named_places": true,
 }
 ## Debug commands, events and entity types the game registered, for the manifest.
 ## "step" holds the game between STEPs; "realtime" lets it run (--glitchscout-time).

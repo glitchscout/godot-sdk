@@ -5,8 +5,10 @@ extends RefCounted
 ## NavigationLink2D/3D; its link_type comes from the link's "glitchscout_link_type" metadata (walk, jump,
 ## drop, ladder, teleport), else "drop" for a fall of more than one unit, else "jump". A game without a
 ## navmesh can register an AStarGrid2D with Glitchscout.use_nav_grid(); without either, navigation queries
-## fail with no_navmesh.
+## fail with no_navmesh. named_places lists the scene's markers (see placement.gd), by the names teleport {to}
+## takes.
 
+const Placement := preload("placement.gd")
 const LINK_TYPE_META := "glitchscout_link_type"
 const REACH_TOLERANCE := 0.5 ## a path counts as reaching its target if it ends this close
 const REACH_HEIGHT := 2.0 ## in 3D, how far above or below the navmesh a target may be: origins stand above the floor
@@ -40,6 +42,8 @@ func on_query(msg: Dictionary) -> void:
 			r = _find_entities(p)
 		"is_on_screen":
 			r = _is_on_screen(p)
+		"named_places":
+			r = _named_places(p)
 		_:
 			r = _error("bad_request", "unknown query kind '%s'" % kind)
 	if r.has("_error"):
@@ -328,6 +332,14 @@ func _find_entities(p: Dictionary) -> Dictionary:
 	if found.size() > max_n:
 		r.truncated = true
 	return r
+
+
+## The markers the scene names, where they are: the places teleport {to} takes.
+func _named_places(p: Dictionary) -> Dictionary:
+	var places := []
+	for place in Placement.new(sdk).places(p.get("names", [])):
+		places.append({"name": place.name, "position": _vec(place.position)})
+	return {"places": places}
 
 
 func _is_on_screen(p: Dictionary) -> Dictionary:
