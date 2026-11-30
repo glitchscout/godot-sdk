@@ -132,6 +132,25 @@ func test_a_long_frame_doesnt_end_an_attempt_about_to_resume() -> void:
 	assert_int(sdk.state).is_equal(GlitchscoutSDK.State.READY)
 
 
+## A refusal that closes the last attempt as its grace runs out is still a refusal, not a give-up.
+func test_a_refusal_as_the_last_attempt_runs_out_still_rejects() -> void:
+	start_sdk()
+	await handshake("s-1")
+	sdk.resume_window_ms = 300
+	orch.drop()
+	assert_dict(await wait_message("HELLO", 2)).is_not_empty()
+	var window_ended := func() -> bool: return Time.get_ticks_msec() - sdk._dropped_ms > sdk.resume_window_ms
+	assert_bool(await pump_until(window_ended, 1000)).is_true()
+	assert_int(sdk.state).is_equal(GlitchscoutSDK.State.HELLO_SENT)
+	sdk._attempt_age_ms = sdk._LAST_ATTEMPT_GRACE_MS # its next poll uses up the grace
+	orch.drop(1008, "unauthorized")
+	orch.poll()
+	OS.delay_msec(50) # the close is waiting for the SDK's next poll
+	assert_bool(await pump_until(func(): return sdk.state != GlitchscoutSDK.State.HELLO_SENT)).is_true()
+	assert_int(sdk.state).is_equal(GlitchscoutSDK.State.REJECTED)
+	assert_str(sdk.last_error.get("code", "")).is_equal("unauthorized")
+
+
 func test_goodbye_is_echoed_and_asks_to_quit() -> void:
 	start_sdk()
 	await handshake()

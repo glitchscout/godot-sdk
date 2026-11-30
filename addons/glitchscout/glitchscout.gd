@@ -37,7 +37,7 @@ const MAX_TEXT_FRAME_BYTES := 262144
 const MAX_BINARY_FRAME_BYTES := 4194304
 ## Room for one assembled binary frame plus its 64-byte header (Godot's default is 64 KiB).
 const OUTBOUND_BUFFER_BYTES := MAX_BINARY_FRAME_BYTES + 64
-const _ATTEMPTING := [State.CONNECTING, State.HELLO_SENT, State.RECONNECTING]
+const _ATTEMPTING: Array[State] = [State.CONNECTING, State.HELLO_SENT, State.RECONNECTING]
 ## The most one frame adds to an attempt's age, so a long frame doesn't use up its grace.
 const _MAX_POLL_GAP_MS := 100
 ## How long an attempt still going when the resume window ends has left to finish.
@@ -57,7 +57,7 @@ var quit_on_goodbye := true
 var heartbeat_interval_ms := 1000
 var reconnect_interval_ms := 500
 ## How long to keep trying to reconnect after a drop before giving up, counting an attempt still connecting
-## or handshaking. The first connection gets the same window from launch.
+## or handshaking. The first connection gets the same window, from when the SDK starts.
 var resume_window_ms := 30000
 ## Capabilities advertised in the manifest. Each SDK feature switches its own on.
 var supports := {
@@ -232,7 +232,9 @@ func poll() -> void:
 	# The window bounds the whole resume, attempts included: one that never finishes connecting, or never
 	# gets its HELLO_ACK, must not keep the SDK trying. An attempt still going when the window ends gets a
 	# little of the game's running time to finish. Giving up sends nothing, so freeing the socket loses nothing.
-	if state in _ATTEMPTING and now - _dropped_ms > resume_window_ms and _attempt_age_ms > _LAST_ATTEMPT_GRACE_MS:
+	# An attempt that has just closed goes to _on_closed instead: its close may carry a refusal.
+	if state in _ATTEMPTING and now - _dropped_ms > resume_window_ms and _attempt_age_ms > _LAST_ATTEMPT_GRACE_MS \
+			and _peer.get_ready_state() != WebSocketPeer.STATE_CLOSED:
 		_peer = null
 		_give_up()
 		return
