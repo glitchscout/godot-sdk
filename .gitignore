@@ -8,3 +8,4 @@ reports/
 GdUnitRunner.cfg
 # OS
 .DS_Store
+/tools/schemacheck/schemacheck
