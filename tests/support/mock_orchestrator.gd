@@ -18,6 +18,7 @@ var connections := 0
 
 var _tcp := TCPServer.new()
 var _peers: Array[WebSocketPeer] = []
+var _stalled := false
 
 
 func start() -> void:
@@ -32,7 +33,7 @@ func endpoint() -> String:
 
 ## Accepts new connections and collects what the SDK sent. Call it every frame while waiting.
 func poll() -> void:
-	while _tcp.is_listening() and _tcp.is_connection_available():
+	while not _stalled and _tcp.is_listening() and _tcp.is_connection_available():
 		var ws := WebSocketPeer.new()
 		ws.inbound_buffer_size = INBOUND_BUFFER_BYTES
 		ws.accept_stream(_tcp.take_connection())
@@ -79,6 +80,12 @@ func send_text(text: String) -> void:
 ## loses a message that arrives in the same poll as a close frame, so never drop right after send.
 func drop(code := 1001, reason := "dropped") -> void:
 	_peers.back().close(code, reason)
+
+
+## Stops taking new connections while still listening: a client's TCP connect succeeds, but its WebSocket
+## handshake is never answered, so the client stays connecting, as a connect that hangs would.
+func stall() -> void:
+	_stalled = true
 
 
 func stop() -> void:
