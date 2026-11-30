@@ -232,9 +232,9 @@ func poll() -> void:
 	# The window bounds the whole resume, attempts included: one that never finishes connecting, or never
 	# gets its HELLO_ACK, must not keep the SDK trying. An attempt still going when the window ends gets a
 	# little of the game's running time to finish. Giving up sends nothing, so freeing the socket loses nothing.
-	# An attempt that has just closed goes to _on_closed instead: its close may carry a refusal.
+	# An attempt the orchestrator is closing goes to _on_closed instead: its close may carry a refusal.
 	if state in _ATTEMPTING and now - _dropped_ms > resume_window_ms and _attempt_age_ms > _LAST_ATTEMPT_GRACE_MS \
-			and _peer.get_ready_state() != WebSocketPeer.STATE_CLOSED:
+			and _peer.get_ready_state() in [WebSocketPeer.STATE_CONNECTING, WebSocketPeer.STATE_OPEN]:
 		_peer = null
 		_give_up()
 		return
