@@ -26,6 +26,7 @@ Optional project settings:
 | `glitchscout/physics/units_per_meter` | unset | World units per meter. Unset, Glitchscout assumes 32 for a 2D game (its player is a `Node2D`) and 1 for a 3D one. Glitchscout sees what's within 500 m of the player. The manifest reports that radius as of the handshake, before a game on its menu has a player |
 | `glitchscout/camera_actions`, `glitchscout/combat_actions` | empty | Input actions that steer the camera or fight |
 | `glitchscout/axes` | empty | Virtual 2D axes Glitchscout can drive with one analog input, `{name: [negative_x, positive_x, negative_y, positive_y]}` in `Input.get_vector` order, e.g. `{"move": ["move_left", "move_right", "move_forward", "move_back"]}` |
+| `glitchscout/world_types` | empty | Your own world types, so Glitchscout knows what they are: `{type: {means, like, states, properties}}` (see [World types](#world-types)) |
 | `glitchscout/step/method` | `hold` | How step mode makes the game wait between steps: `hold` blocks the main loop (nothing in the game runs or notices); `pause` pauses the scene tree instead, for games where blocking doesn't work |
 
 ## Starter sample
@@ -82,7 +83,25 @@ one you want. The addon lists the scene's markers and where they are when Glitch
 `named_places`), which is how a go-to step walks to one and how `gscout names` learns them. You can also list them
 under `vocabulary: markers:` in `qa/game.yaml`, and `gscout lint` checks the names scenarios use.
 
-## Exits
+## World types
+
+A thing's `type` can be anything, but a few types have a meaning Glitchscout acts on in every engine. Report the
+standard type where one fits, rather than your own name for it:
+
+| Type | What it is | Group | Report |
+|---|---|---|---|
+| `exit` | leaves the scene for another when the player reaches it | `glitchscout_observable` | `to`: the scene it leads to (required) |
+| `door` | lets the player through once open | `glitchscout_interactable` | `state`: `open`, `closed` or `locked` |
+| `pickup` | an item the player collects, usually by touching it | `glitchscout_interactable` and `glitchscout_collectible` | |
+| `npc` | a character the player talks to | `glitchscout_interactable` | |
+| `container` | opened to take what is inside, such as a chest or a crate | `glitchscout_interactable` | `state`: `open`, `closed` or `locked` |
+| `switch` | turned on or off to change something else, such as a lever | `glitchscout_interactable` | `state`: `on` or `off` |
+| `checkpoint` | saves progress or moves the respawn point when reached | `glitchscout_observable` | |
+
+A go-to step opens a closed door or container it is sent to, and ends once it collects a pickup it is sent to.
+`gscout doctor` lists the types your game reports and says which ones Glitchscout doesn't know.
+
+### Exits
 
 An exit is where the player leaves one scene for another: a door to the next level, the edge of the map, a portal.
 Tag it so tests can say "leave for the stealth tutorial" without coordinates. Put the node in the
@@ -99,6 +118,24 @@ func glitchscout_observe() -> Dictionary:
 
 `When the player goes to "village_exit_east"` then counts as arrived once the game changes to `tutorial_stealth`,
 and a test can find the exit by where it leads, `"type=exit prop.to='tutorial_stealth'"`.
+
+### Your own types
+
+For a type of your own, say what it is in the `glitchscout/world_types` project setting, and which standard type it
+behaves like if one does. Glitchscout then treats it as that type, while tests still name it by your type
+(`type=portal`):
+
+```gdscript
+# In an editor script or plugin, or by editing project.godot.
+ProjectSettings.set_setting("glitchscout/world_types", {
+    "portal": {"means": "teleports the player to another level", "like": "exit", "states": ["charging", "active"]},
+    "shrine": {"means": "a save point that also heals", "like": "checkpoint"},
+})
+```
+
+`means` is required; `like`, `states` and `properties` are optional. The addon sends these in the handshake and
+leaves out, with a warning, an entry with no `means` or a `like` that isn't a standard type. A project can also
+declare them under `world_types:` in `qa/game.yaml`, which wins where both name a type.
 
 ## Debug commands
 

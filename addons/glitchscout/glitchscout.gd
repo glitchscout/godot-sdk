@@ -542,6 +542,9 @@ func build_manifest() -> Dictionary:
 	var build_id := str(_setting("application/config/version", ""))
 	if not build_id.is_empty():
 		m.build_id = build_id
+	var world_types := _world_types()
+	if not world_types.is_empty():
+		m.world_types = world_types
 	return m
 
 
@@ -710,6 +713,47 @@ func _merged_entity_types() -> Array:
 		for t in _observation.entity_types():
 			if not t in out:
 				out.append(t)
+	return out
+
+
+## The standard world types a declared type can be like (protocol WorldTypes).
+const WORLD_TYPES: Array[String] = ["exit", "door", "pickup", "npc", "container", "switch", "checkpoint"]
+
+
+## The game's own world types from the project setting glitchscout/world_types, {type: {means, like, states,
+## properties}}, as manifest.world_types. The handshake fails on a manifest the protocol rejects, so what it can't
+## carry is left out with a warning: a type with no means, a like that isn't a standard type, other keys.
+func _world_types() -> Dictionary:
+	var setting: Variant = _setting("glitchscout/world_types", {})
+	var out := {}
+	if not setting is Dictionary:
+		return out
+	for name in setting:
+		var decl: Variant = setting[name]
+		var key := str(name)
+		if key.is_empty() or not decl is Dictionary or str(decl.get("means", "")).is_empty():
+			push_warning("Glitchscout: glitchscout/world_types '%s' needs a means; left out" % key)
+			continue
+		var t := {"means": str(decl.means)}
+		for k in decl:
+			match str(k):
+				"means":
+					pass
+				"like":
+					if str(decl.like) in WORLD_TYPES:
+						t.like = str(decl.like)
+					else:
+						push_warning("Glitchscout: glitchscout/world_types '%s' is like '%s', which isn't one of %s; like left out" % [key, decl.like, ", ".join(WORLD_TYPES)])
+				"states", "properties":
+					var names := []
+					for v in _strings(decl[k]):
+						if not v.is_empty() and not v in names:
+							names.append(v)
+					if not names.is_empty():
+						t[str(k)] = names
+				_:
+					push_warning("Glitchscout: glitchscout/world_types '%s' has '%s', which isn't means, like, states or properties; left out" % [key, k])
+		out[key] = t
 	return out
 
 
