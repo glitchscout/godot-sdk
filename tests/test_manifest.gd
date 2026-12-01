@@ -86,3 +86,41 @@ func test_limits_match_the_protocol_defaults() -> void:
 	var limits: Dictionary = _manifest().limits
 	assert_int(limits.max_text_frame_bytes).is_equal(262144)
 	assert_int(limits.max_binary_frame_bytes).is_equal(4194304)
+
+
+func test_world_types_come_from_the_project_setting() -> void:
+	ProjectSettings.set_setting("glitchscout/world_types", {
+		"portal": {"means": "teleports the player to another level", "like": "exit", "states": ["charging", "active"]},
+		"shrine": {"means": "a save point that also heals", "like": "checkpoint", "properties": ["heal"]},
+		"totem": {"means": "a statue the player lights"},
+	})
+	var m := _manifest()
+	ProjectSettings.set_setting("glitchscout/world_types", null)
+	assert_dict(m.world_types).is_equal({
+		"portal": {"means": "teleports the player to another level", "like": "exit", "states": ["charging", "active"]},
+		"shrine": {"means": "a save point that also heals", "like": "checkpoint", "properties": ["heal"]},
+		"totem": {"means": "a statue the player lights"},
+	})
+
+
+func test_no_world_types_without_the_setting() -> void:
+	assert_bool(_manifest().has("world_types")).is_false()
+
+
+# A manifest the protocol rejects would fail the handshake, so an entry it can't carry is left out with a warning.
+func test_a_world_type_the_protocol_cant_carry_is_left_out() -> void:
+	ProjectSettings.set_setting("glitchscout/world_types", {
+		"portal": {"means": "teleports the player", "like": "teleporter"},
+		"shrine": {"like": "checkpoint"},
+		"": {"means": "no name"},
+		"crate": "a box",
+		"bell": {"means": null},
+		"gong": {"means": 5},
+		"lamp": {"means": "a light", "colour": "red", "states": ["lit", "lit", 3]},
+	})
+	var m := _manifest()
+	ProjectSettings.set_setting("glitchscout/world_types", null)
+	assert_dict(m.world_types).is_equal({
+		"portal": {"means": "teleports the player"},
+		"lamp": {"means": "a light", "states": ["lit", "3"]},
+	})
