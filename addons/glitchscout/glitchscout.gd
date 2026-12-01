@@ -731,7 +731,7 @@ func _world_types() -> Dictionary:
 	for name in setting:
 		var decl: Variant = setting[name]
 		var key := str(name)
-		if key.is_empty() or not decl is Dictionary or str(decl.get("means", "")).is_empty():
+		if key.is_empty() or not decl is Dictionary or not decl.get("means") is String or str(decl.means).strip_edges().is_empty():
 			push_warning("Glitchscout: glitchscout/world_types '%s' needs a means; left out" % key)
 			continue
 		var t := {"means": str(decl.means)}

@@ -114,6 +114,8 @@ func test_a_world_type_the_protocol_cant_carry_is_left_out() -> void:
 		"shrine": {"like": "checkpoint"},
 		"": {"means": "no name"},
 		"crate": "a box",
+		"bell": {"means": null},
+		"gong": {"means": 5},
 		"lamp": {"means": "a light", "colour": "red", "states": ["lit", "lit", 3]},
 	})
 	var m := _manifest()
