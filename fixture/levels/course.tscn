@@ -93,6 +93,7 @@ script = ExtResource("interactable")
 id = "elder"
 kind = "npc"
 state = "idle"
+metadata/glitchscout_name = "Arun"
 
 [node name="Shape" type="CollisionShape3D" parent="Elder"]
 shape = SubResource("box_interactable")

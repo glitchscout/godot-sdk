@@ -2,6 +2,8 @@ extends CharacterBody3D
 ## A patrolling enemy: walks between two points and hurts the player on contact.
 
 @export var id := "patroller"
+## The name a player reads for it, sent as its display name.
+@export var display_name := "Sentry"
 @export var from := Vector3(-3, 1, -15)
 @export var to := Vector3(3, 1, -15)
 @export var speed := 2.0
@@ -18,7 +20,7 @@ func _ready() -> void:
 
 
 func glitchscout_observe() -> Dictionary:
-	return {"id": id, "type": "enemy", "state": "patrol", "health": health, "attack_range": 1.0}
+	return {"id": id, "name": display_name, "type": "enemy", "state": "patrol", "health": health, "attack_range": 1.0}
 
 
 func _physics_process(delta: float) -> void:

@@ -10,6 +10,8 @@ extends RefCounted
 ## - other observable entities: group "glitchscout_observable";
 ## - state_flags: the holds the game itself reports with Glitchscout.set_state_flag(), whether or not there's a player.
 ## Each node may define glitchscout_observe() -> Dictionary with its fields ("id" overrides the node path).
+## Interactables, threats and entities may have a display name, the name a player reads for them: the
+## glitchscout_name metadata, else glitchscout_observe().name. Never the node's own name, which a player doesn't see.
 ## The SDK computes distances from the player, sorts by distance, filters by radius, type and max_n, and
 ## truncates by distance to fit the text-frame cap (default 256 KB), flagging truncated: true.
 ##
@@ -35,6 +37,7 @@ const SECTIONS := ["player", "interactables", "camera", "threats", "hazards", "u
 const WATCHED := ["state", "enabled", "collision"] ## facts an interaction can change
 const WATCHED_SECTIONS := ["interactables", "entities"]
 const NON_FINITE_FLAG := "non_finite" ## on the player: some value in this observation was NaN or infinite
+const NAME_META := "glitchscout_name" ## a node's display name, ahead of glitchscout_observe().name
 
 var sdk: Node
 
@@ -303,7 +306,7 @@ func entity_id(node: Node) -> String:
 	return _id(node, {})
 
 
-## Every observable entity as {id, type, position} (no filters).
+## Every observable entity as {id, type, position} and its name when it has one (no filters).
 func all_entities() -> Array:
 	var out := []
 	var defaults := {"interactables": "interactable", "threats": "threat"}
@@ -311,7 +314,9 @@ func all_entities() -> Array:
 		for node in sdk.get_tree().get_nodes_in_group(GROUPS[section]):
 			var info := _info(node)
 			var fallback: String = defaults.get(section, node.get_class().to_lower()) # as OBSERVE reports them
-			out.append({"id": _id(node, info), "type": _text(info.get("type"), fallback), "position": _vec(_position(node))})
+			var e := {"id": _id(node, info), "type": _text(info.get("type"), fallback), "position": _vec(_position(node))}
+			_put_text(e, "name", display_name(node, info))
+			out.append(e)
 	return out
 
 
@@ -391,6 +396,8 @@ func _item(section: String, node: Node, origin: Vector3) -> Dictionary:
 	# A node with no position (a game manager, say) is everywhere: distance 0, so no radius cuts it.
 	var spatial := node is Node3D or node is Node2D
 	var item := {"id": _id(node, info), "position": _vec(pos), "distance": _finite(pos.distance_to(origin), 0.001) if spatial else 0.0}
+	if section != "hazards": # the protocol's hazard has no name
+		_put_text(item, "name", display_name(node, info))
 	# Game values are coerced to the schema's types: a game's own enums, strings and NaNs must not make the
 	# message invalid (or not JSON at all).
 	match section:
@@ -433,8 +440,16 @@ func _item(section: String, node: Node, origin: Vector3) -> Dictionary:
 			var props := info.duplicate()
 			props.erase("id")
 			props.erase("type")
+			props.erase("name")
 			item.properties = _clean(props)
 	return item
+
+
+## A node's display name (info is its glitchscout_observe()): the glitchscout_name metadata, else info.name, with
+## the spaces around it trimmed; "" for none. A blank metadata gives way to info.name.
+static func display_name(node: Node, info: Dictionary) -> String:
+	var meta := _text(node.get_meta(NAME_META), "").strip_edges() if node.has_meta(NAME_META) else ""
+	return meta if not meta.is_empty() else _text(info.get("name"), "").strip_edges()
 
 
 static func _num(v: Variant) -> Variant:
