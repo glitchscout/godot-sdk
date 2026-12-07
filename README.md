@@ -67,6 +67,9 @@ The metadata wins when a node has both. A thing with no display name, or a blank
 node's own name in the scene tree is never used, since a player doesn't see it. Names needn't be unique; a step
 that names one shared by several things fails and lists a locator for each, so you can pick one.
 
+An observable's `"name"` is its display name, not one of its `properties`. Hazards have no display name: name
+them by id or type.
+
 Nothing is marked by guessing: `gscout doctor` lists groups whose names look like pickups, crates or hazards,
 and you decide whether to add them. With no node in the `player` group, it also names the nodes that look like
 the player: 2D and 3D nodes with "player" in their name or script path, and `CharacterBody2D` and

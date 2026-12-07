@@ -105,7 +105,8 @@ func test_the_course_names_an_npc_a_threat_and_an_entity() -> void:
 	assert_str(names.get("elder")).is_equal("Arun")
 	assert_str(names.get("patroller")).is_equal("Sentry")
 	assert_str(names.get("game_state")).is_equal("Adventure log")
-	assert_str(names.get("keycard_red")).is_empty()
+	assert_bool(names.has("keycard_red")).is_true()
+	assert_str(names.keycard_red).is_empty()
 
 
 func test_the_keycard_door_needs_the_card() -> void:
