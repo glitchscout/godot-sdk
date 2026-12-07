@@ -164,7 +164,7 @@ func test_interactables_threats_and_entities_carry_their_display_name() -> void:
 	assert_array(obs.entities[0].properties.keys()).override_failure_message("the name is the entity's, not a property").contains_exactly(["depth"])
 
 
-## The metadata wins, as glitchscout_id's does: it is what the scene says.
+## The metadata wins: it is what the scene says.
 func test_the_glitchscout_name_metadata_wins_over_glitchscout_observe() -> void:
 	var t := _thing("glitchscout_interactable", "elder", Vector3(2, 1, 0), {"type": "npc", "name": "Elder"})
 	t.set_meta("glitchscout_name", "Arun")
