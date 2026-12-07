@@ -93,6 +93,21 @@ func test_talking_to_the_elder_starts_the_dialogue() -> void:
 	assert_str((await _interactable("elder")).get("state", "")).is_equal("talking")
 
 
+## The course names things as a player would: the elder (glitchscout_name metadata in the scene), the patroller and
+## the game's state (glitchscout_observe()). The other things have no display name.
+func test_the_course_names_an_npc_a_threat_and_an_entity() -> void:
+	await _course()
+	var obs: Dictionary = (await request("OBSERVE", {})).payload
+	var names := {}
+	for section in ["interactables", "threats", "entities"]:
+		for e in obs.get(section, []):
+			names[e.id] = e.get("name", "")
+	assert_str(names.get("elder")).is_equal("Arun")
+	assert_str(names.get("patroller")).is_equal("Sentry")
+	assert_str(names.get("game_state")).is_equal("Adventure log")
+	assert_str(names.get("keycard_red")).is_empty()
+
+
 func test_the_keycard_door_needs_the_card() -> void:
 	await _course()
 	await _press_at(Vector3(0, 1, -4.5))

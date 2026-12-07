@@ -38,18 +38,34 @@ README.
 ## What Glitchscout sees
 
 Put nodes in these groups. Each may define `glitchscout_observe() -> Dictionary` to add fields; an `"id"` key
-overrides the node path as its identifier. Glitchscout computes distances from the player itself.
+overrides the node path as its identifier, and `"name"` gives it a [display name](#display-names). Glitchscout
+computes distances from the player itself.
 
 | Group | Is | Fields from `glitchscout_observe()` |
 |---|---|---|
 | `player` | the player (first node in the group) | `health`, `state_flags`; position, velocity (`CharacterBody`/`RigidBody`) and `is_grounded` are read automatically. A NaN or infinity anywhere in the observation is sent as 0 and adds the `non_finite` flag here |
-| `glitchscout_interactable` | doors, levers, pickups, NPCs | `type`, `state`, `enabled`, `required_action`, `interaction_range`, `requires`, `affordance` |
+| `glitchscout_interactable` | doors, levers, pickups, NPCs | `type`, `name`, `state`, `enabled`, `required_action`, `interaction_range`, `requires`, `affordance` |
 | `glitchscout_collectible`, `glitchscout_pushable` | added to an interactable: a pickup to route through, an object to push | (sets `affordance` to `collect` or `push`) |
-| `glitchscout_threat` | enemies | `type`, `health`, `attack_range`, `state` |
+| `glitchscout_threat` | enemies | `type`, `name`, `health`, `attack_range`, `state` |
 | `glitchscout_hazard` | spikes, lava, projectiles | `radius` (required), `type`, `damage`; velocity is read from a body or `velocity` |
-| `glitchscout_observable` | anything else worth watching | `type`, plus any other fields (sent as `properties`) |
+| `glitchscout_observable` | anything else worth watching | `type`, `name`, plus any other fields (sent as `properties`) |
 
 A node that isn't a `Node2D` or `Node3D` (a game manager, say) has no position, so no radius leaves it out.
+
+### Display names
+
+Give an interactable, threat or observable the name a player reads for it (an NPC's name, a shop's sign) and a
+step can use that name instead of the id: `When the player talks to "Arun"`. Set it as `glitchscout_name`
+metadata in the inspector (Add Metadata), or return it as `"name"` from `glitchscout_observe()`:
+
+```gdscript
+func glitchscout_observe() -> Dictionary:
+    return {"id": "elder", "type": "npc", "name": "Arun"}
+```
+
+The metadata wins when a node has both. A thing with no display name, or a blank one, is sent without one: the
+node's own name in the scene tree is never used, since a player doesn't see it. Names needn't be unique; a step
+that names one shared by several things fails and lists a locator for each, so you can pick one.
 
 Nothing is marked by guessing: `gscout doctor` lists groups whose names look like pickups, crates or hazards,
 and you decide whether to add them. With no node in the `player` group, it also names the nodes that look like

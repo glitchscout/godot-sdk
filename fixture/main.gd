@@ -88,7 +88,7 @@ func _exit_tree() -> void:
 
 ## The game state Glitchscout sees: flags and inventory, as the game_state entity.
 func glitchscout_observe() -> Dictionary:
-	return {"id": "game_state", "type": "game_state", "flags": flags.duplicate(), "inventory": inventory.duplicate()}
+	return {"id": "game_state", "name": "Adventure log", "type": "game_state", "flags": flags.duplicate(), "inventory": inventory.duplicate()}
 
 
 func player() -> Node3D:

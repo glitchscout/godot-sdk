@@ -151,6 +151,49 @@ func test_threats_and_generic_entities() -> void:
 	assert_float(obs.entities[0].properties.value).is_equal(5.0)
 
 
+## The name a player reads for a thing: glitchscout_observe().name or the glitchscout_name metadata, sent as name.
+func test_interactables_threats_and_entities_carry_their_display_name() -> void:
+	_thing("glitchscout_interactable", "elder", Vector3(2, 1, 0), {"type": "npc", "name": "Arun"})
+	var guard := _thing("glitchscout_threat", "guard_1", Vector3(3, 1, 0), {"type": "enemy"})
+	guard.set_meta("glitchscout_name", "Gate Guard")
+	_thing("glitchscout_observable", "well", Vector3(4, 1, 0), {"type": "landmark", "name": "Old Well", "depth": 9})
+	var obs := await _observe({"sections": ["interactables", "threats", "entities"]})
+	assert_str(obs.interactables[0].name).is_equal("Arun")
+	assert_str(obs.threats[0].name).is_equal("Gate Guard")
+	assert_str(obs.entities[0].name).is_equal("Old Well")
+	assert_array(obs.entities[0].properties.keys()).override_failure_message("the name is the entity's, not a property").contains_exactly(["depth"])
+
+
+## The metadata wins, as glitchscout_id's does: it is what the scene says.
+func test_the_glitchscout_name_metadata_wins_over_glitchscout_observe() -> void:
+	var t := _thing("glitchscout_interactable", "elder", Vector3(2, 1, 0), {"type": "npc", "name": "Elder"})
+	t.set_meta("glitchscout_name", "Arun")
+	var obs := await _observe({"sections": ["interactables"]})
+	assert_str(obs.interactables[0].name).is_equal("Arun")
+
+
+## Node.name is the engine's: a player never sees it, so a thing with no display name has no name.
+func test_a_thing_with_no_display_name_has_none_and_never_the_node_name() -> void:
+	_thing("glitchscout_interactable", "elder", Vector3(2, 1, 0), {"type": "npc"}).name = "Arun"
+	_thing("glitchscout_threat", "guard_1", Vector3(3, 1, 0), {"type": "enemy"}).name = "Guard"
+	_thing("glitchscout_observable", "well", Vector3(4, 1, 0), {"type": "landmark"}).name = "Well"
+	var obs := await _observe({"sections": ["interactables", "threats", "entities"]})
+	for section in ["interactables", "threats", "entities"]:
+		assert_bool(obs[section][0].has("name")).override_failure_message("%s: %s" % [section, obs[section][0]]).is_false()
+
+
+## The protocol's name is never empty: a blank one is left out, and a blank metadata leaves glitchscout_observe()'s.
+func test_a_blank_display_name_is_left_out() -> void:
+	_thing("glitchscout_interactable", "elder", Vector3(2, 1, 0), {"type": "npc", "name": ""})
+	_thing("glitchscout_threat", "guard_1", Vector3(3, 1, 0), {"type": "enemy", "name": "  "})
+	var well := _thing("glitchscout_observable", "well", Vector3(4, 1, 0), {"type": "landmark", "name": "Old Well"})
+	well.set_meta("glitchscout_name", "")
+	var obs := await _observe({"sections": ["interactables", "threats", "entities"]})
+	assert_bool(obs.interactables[0].has("name")).is_false()
+	assert_bool(obs.threats[0].has("name")).is_false()
+	assert_str(obs.entities[0].name).is_equal("Old Well")
+
+
 func test_camera_position_yaw_and_pitch() -> void:
 	var cam := Camera3D.new()
 	things.add_child(cam)

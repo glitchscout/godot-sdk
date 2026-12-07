@@ -187,6 +187,21 @@ func test_find_entities_filters() -> void:
 	assert_str(untyped.entities[0].type).is_equal("node3d") # the same default OBSERVE reports
 
 
+## find_entities reports a thing's display name as OBSERVE does, and only when it has one.
+func test_find_entities_carries_the_display_name() -> void:
+	await _build()
+	_thing("glitchscout_interactable", "elder", Vector3(2, 0, 0), {"type": "npc", "name": "Arun"})
+	_thing("glitchscout_observable", "well", Vector3(3, 0, 0), {"type": "landmark"}).set_meta("glitchscout_name", "Old Well")
+	_thing("glitchscout_observable", "rock", Vector3(4, 0, 0), {"type": "rock"}).name = "Rock"
+	var r: Dictionary = (await _query("find_entities", {"ids": ["elder", "well", "rock"]})).payload.result
+	var by_id := {}
+	for e in r.entities:
+		by_id[e.id] = e
+	assert_str(by_id.elder.name).is_equal("Arun")
+	assert_str(by_id.well.name).is_equal("Old Well")
+	assert_bool(by_id.rock.has("name")).override_failure_message("never the node name").is_false()
+
+
 func test_is_on_screen() -> void:
 	await _build()
 	_thing("glitchscout_observable", "ahead", Vector3(10, 1, 0), {"type": "marker"})
